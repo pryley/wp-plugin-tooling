@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+- Added `bin/unpack-zips`, which unpacks the zips of third-party plugins and themes for a wp-env instance to map
+
 ## 1.0.0 (unreleased)
 
 - Added `bin/bump`, which moves the version in composer.json, readme.txt and the main plugin file

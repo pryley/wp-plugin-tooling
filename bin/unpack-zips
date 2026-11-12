@@ -1,0 +1,150 @@
+#!/usr/bin/env php
+<?php
+
+/*
+ * A command that unpacks the zips of third-party plugins and themes into one folder, so a
+ * wp-env instance can map the real products. Run it from the plugin's root before the
+ * instance starts.
+ *
+ *     unpack-zips <into> <zips>... [--only=bricks,divi]
+ *
+ * Each <zips> folder holds the zips, and a folder that doesn't exist is skipped. A zip is
+ * unpacked to <into>/<its name without .zip>, without the single folder most zips wrap their
+ * files in. Afterwards <into> holds what the zips say and nothing else:
+ *
+ *   - a folder whose zip is gone, or isn't named by --only, is deleted
+ *   - a folder whose zip has changed since it was unpacked is unpacked again
+ *   - every other folder is left as it is
+ *
+ * <into>/.unpacked.json records the modified time and size of the zip each folder came from.
+ * A name that --only asks for and no zip has is reported and is not an error, so a suite can
+ * skip the tests of a product that isn't there.
+ */
+
+$only = null;
+$paths = [];
+foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {
+    if (str_starts_with($arg, '--only=')) {
+        $only = array_filter(array_map('trim', explode(',', substr($arg, strlen('--only=')))));
+    } else {
+        $paths[] = $arg;
+    }
+}
+if (count($paths) < 2) {
+    fwrite(STDERR, "Usage: unpack-zips <into> <zips>... [--only=name,name]\n");
+    exit(1);
+}
+
+function fail(string $message): never
+{
+    fwrite(STDERR, "{$message}\n");
+    exit(1);
+}
+
+/**
+ * Delete a file or a folder that is inside $root.
+ */
+function remove(string $path, string $root): void
+{
+    if (!str_starts_with($path, $root.'/')) {
+        fail("Refusing to delete outside {$root}: {$path}");
+    }
+    if (is_link($path) || !is_dir($path)) {
+        unlink($path);
+        return;
+    }
+    foreach (array_diff((array) scandir($path), ['.', '..']) as $entry) {
+        remove("{$path}/{$entry}", $root);
+    }
+    rmdir($path);
+}
+
+/**
+ * Unpack the zip to $folder, without the single folder that wraps its files.
+ */
+function unpackZip(string $zip, string $folder, string $root): void
+{
+    $archive = new ZipArchive();
+    if (true !== $archive->open($zip)) {
+        fail("Cannot open: {$zip}");
+    }
+    $entries = [];
+    $wrappers = [];
+    for ($i = 0; $i < $archive->numFiles; ++$i) {
+        $name = (string) $archive->getNameIndex($i);
+        if (str_starts_with($name, '/') || in_array('..', explode('/', $name), true)) {
+            fail("{$zip} holds a path outside the archive: {$name}");
+        }
+        if (str_starts_with($name, '__MACOSX/') || '.DS_Store' === basename($name)) {
+            continue; // added by macOS when the zip was made
+        }
+        $entries[] = $name;
+        $wrappers[explode('/', $name)[0]] = str_contains($name, '/');
+    }
+    $unpacking = "{$root}/.unpacking";
+    if (file_exists($unpacking)) {
+        remove($unpacking, $root); // left by a run that was stopped
+    }
+    mkdir($unpacking);
+    if (!$archive->extractTo($unpacking, $entries)) {
+        fail("Cannot unpack: {$zip}");
+    }
+    $archive->close();
+    $isWrapped = 1 === count($wrappers) && true === reset($wrappers);
+    rename($isWrapped ? $unpacking.'/'.key($wrappers) : $unpacking, $folder);
+    if ($isWrapped) {
+        rmdir($unpacking);
+    }
+}
+
+$into = array_shift($paths);
+if (!is_dir($into) && !mkdir($into, 0777, true)) {
+    fail("Cannot create: {$into}");
+}
+$into = (string) realpath($into);
+
+$zips = []; // name => path
+foreach ($paths as $path) {
+    foreach ((array) glob(rtrim($path, '/').'/*.zip') as $zip) {
+        $name = basename((string) $zip, '.zip');
+        if (isset($zips[$name])) {
+            fail("Two zips are named {$name}: {$zips[$name]} and {$zip}");
+        }
+        $zips[$name] = (string) $zip;
+    }
+}
+if (null !== $only) {
+    foreach (array_diff($only, array_keys($zips)) as $name) {
+        echo "no zip    {$name}\n";
+    }
+    $zips = array_intersect_key($zips, array_flip($only));
+}
+ksort($zips);
+
+$record = "{$into}/.unpacked.json";
+$unpacked = is_file($record) ? (array) json_decode((string) file_get_contents($record), true) : [];
+
+foreach (array_diff((array) scandir($into), ['.', '..']) as $entry) {
+    if (is_dir("{$into}/{$entry}") && !isset($zips[$entry])) {
+        remove("{$into}/{$entry}", $into);
+        echo "removed   {$entry}\n";
+    }
+}
+$unpacked = array_intersect_key($unpacked, $zips);
+
+foreach ($zips as $name => $zip) {
+    $version = filemtime($zip).':'.filesize($zip);
+    $folder = "{$into}/{$name}";
+    if (is_dir($folder) && ($unpacked[$name] ?? '') === $version) {
+        echo "kept      {$name}\n";
+        continue;
+    }
+    if (file_exists($folder)) {
+        remove($folder, $into);
+    }
+    unpackZip($zip, $folder, $into);
+    $unpacked[$name] = $version;
+    file_put_contents($record, json_encode($unpacked, JSON_PRETTY_PRINT)."\n"); // after each, so a stopped run keeps what it finished
+    echo "unpacked  {$name}\n";
+}
+file_put_contents($record, json_encode($unpacked, JSON_PRETTY_PRINT)."\n");

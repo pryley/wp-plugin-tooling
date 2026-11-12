@@ -6,4 +6,5 @@ parameters:
         - bin/generate-stubs
         - bin/merge-clover
         - bin/release-check
+        - bin/unpack-zips
         - src

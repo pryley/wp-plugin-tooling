@@ -107,6 +107,14 @@ The generator never overwrites a file in `tests/stubs` that doesn't carry its he
 
 phpstan has to load the stubs as `bootstrapFiles`, because a plugin class that extends a stub's class can't load until the stub has run. So a plugin's phpstan config should load only one stub for each third-party plugin. If a symbol is declared twice, PHP stops with an error that names both files.
 
+## Real third-party products
+
+Some tests need the real plugin or theme and not a stub, and a paid product can't be downloaded by wp-env. `bin/unpack-zips` unpacks the zips a developer keeps locally into one folder, which a wp-env config maps into the instance:
+
+    php vendor/pryley/wp-plugin-tooling/bin/unpack-zips tests/bin/plugins tests/bin/zips --only=bricks,divi
+
+The first folder is where the products are unpacked, and every folder after it holds zips. A zip is unpacked to a folder of its own name, so `bricks.zip` becomes `tests/bin/plugins/bricks`. Run it before the instance starts, for example from `MULTISITE_PREPARE`. It unpacks a zip again only when the zip has changed, and deletes a folder whose zip is gone or isn't named by `--only`, so the folder always holds what the zips say. Both folders belong in `.gitignore`. A name in `--only` that has no zip is reported and isn't an error, so the suite can skip that product's tests.
+
 ## phpstan
 
 A plugin's `phpstan.neon` includes the base config and then adds its own paths, stubs and ignores:
