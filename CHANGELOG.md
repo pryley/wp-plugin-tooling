@@ -1,11 +1,11 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-11)
 
 - Added `bin/unpack-zips`, which unpacks the zips of third-party plugins and themes for a wp-env instance to map
 - Changed the phpstan requirement to 2.3, which needs about a quarter of the memory to analyse a WordPress plugin
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-10-29)
 
 - Added `bin/bump`, which moves the version in composer.json, readme.txt and the main plugin file
 - Added `bin/generate-stubs`, which generates a plugin's third-party stubs from its manifest
