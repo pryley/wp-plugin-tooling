@@ -13,7 +13,7 @@
         "php": ">=8.3",
         "php-stubs/generator": "^0.9",
         "php-stubs/wordpress-stubs": "^6.0 || ^7.0",
-        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan": "^2.3",
         "szepeviktor/phpstan-wordpress": "^2.0"
     },
     "require-dev": {
