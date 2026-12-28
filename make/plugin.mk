@@ -49,6 +49,7 @@ I18N_HEADERS ?= {}
 # The hooks. Each is empty unless the plugin sets it.
 #   TEST_JS             runs before the Pest suites in `make test`
 #   TEST_ALL_EXTRA      more suite targets for `make test:all`
+#   CHECK_ALL_EXTRA     more check targets for `make check:all`
 #   COVERAGE_ALL_EXTRA  more coverage targets for `make coverage:all`, run before the merge
 #   ENV_UPDATE_AFTER    runs after `make env:update` has updated the instances
 #   I18N_AFTER          runs after `make build:i18n` has built the .mo files
@@ -57,6 +58,7 @@ I18N_HEADERS ?= {}
 #                       `quietly` shell function prints a command's output only when it fails
 TEST_JS ?=
 TEST_ALL_EXTRA ?=
+CHECK_ALL_EXTRA ?=
 COVERAGE_ALL_EXTRA ?=
 ENV_UPDATE_AFTER ?=
 I18N_AFTER ?=
@@ -81,6 +83,13 @@ build\:i18n: env-check ## Build the language files: text-domain audit, then pot 
 .PHONY: bump
 bump: ## Bump the version: patch by default (TYPE=minor|major|beta, DRY=1 to preview)
 	XDEBUG_MODE=off php '$(TOOLING)/bin/bump' $(if $(TYPE),$(TYPE),patch) $(if $(DRY),--dry-run,) --plugin-file=$(PLUGIN).php
+
+.PHONY: check\:all
+check\:all: ## Run every check: the analyser, every suite, the compatibility checks and any the plugin adds
+	@$(MAKE) --no-print-directory analyse
+	@$(MAKE) --no-print-directory test:all
+	@$(MAKE) --no-print-directory compat
+	@$(foreach target,$(CHECK_ALL_EXTRA),$(MAKE) --no-print-directory $(target) &&) true
 
 .PHONY: compat
 compat: ## Check PHP compatibility (phpcs) and WordPress compatibility (the declared floor, wp-since)

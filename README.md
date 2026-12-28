@@ -48,6 +48,8 @@ test\:install: docker-check ## Start wp-env and install the composer dev depende
 
 Run `make help` to see every target. It lists the shared targets and the plugin's own targets together. The shared targets run the Composer scripts `test`, `test:unit`, `test:integration`, `test:thirdparty`, `test:import` and `test:coverage`, so the plugin needs to define those scripts.
 
+`make check:all` runs every check before a release: `make analyse`, `make test:all` and `make compat`, then the targets the plugin adds with `CHECK_ALL_EXTRA`. It stops at the first one that fails.
+
 A plugin can set these variables before the include:
 
 | Variable | Default | What it sets |
@@ -72,6 +74,7 @@ To add a step to a shared target, a plugin sets one of these hook variables to t
 |---|---|
 | `TEST_JS` | Before the Pest suites in `make test`. |
 | `TEST_ALL_EXTRA` | At the end of `make test:all`. Set it to the extra suite targets to run. |
+| `CHECK_ALL_EXTRA` | At the end of `make check:all`. Set it to the extra check targets to run. |
 | `COVERAGE_ALL_EXTRA` | In `make coverage:all`, before the merge. Set it to the extra coverage targets to run. |
 | `ENV_UPDATE_AFTER` | After `make env:update` has updated the instances. |
 | `I18N_AFTER` | After `make build:i18n` has built the .mo files. |

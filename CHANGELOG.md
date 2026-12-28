@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 (2026-12-27)
+
+- Added `make check:all`, which runs the analyser, every suite, the compatibility checks and the targets a plugin adds with `CHECK_ALL_EXTRA`
+
 ## 1.1.0 (2026-12-11)
 
 - Added `bin/unpack-zips`, which unpacks the zips of third-party plugins and themes for a wp-env instance to map
