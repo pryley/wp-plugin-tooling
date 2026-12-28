@@ -153,7 +153,7 @@ A plugin's `phpcs.xml` references the shared ruleset and sets everything else it
 <config name="testVersion" value="8.1-"/>
 ```
 
-`make compat` checks PHP compatibility with PHP_CodeSniffer and WordPress compatibility with wp-since, and `make build:i18n` checks the plugin's text domains with its `phpcs-i18n.xml` and WordPressCS. Each tool is installed inside the package's folder the first time a target runs it.
+`make compat` checks PHP compatibility with PHP_CodeSniffer and WordPress compatibility with wp-since, and `make build:i18n` checks the plugin's text domains with its `phpcs-i18n.xml` and WordPressCS, then builds the language files with WP-CLI 3.0.1. The version is fixed because wp-env's image updates WP-CLI by itself, and another version can write the files in another order or drop translators comments. Each tool is installed inside the package's folder the first time a target runs it.
 
 ## Releases
 

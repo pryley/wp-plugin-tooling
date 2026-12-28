@@ -1,0 +1,17 @@
+{
+    "name": "pryley/wp-plugin-tooling-wp-cli",
+    "description": "WP-CLI for the language files, installed on its own: wp-env's image updates WP-CLI, and another version can write the files in another order or drop translators comments.",
+    "type": "project",
+    "license": "MIT",
+    "config": {
+        "platform": {
+            "php": "8.1.2"
+        },
+        "preferred-install": "dist"
+    },
+    "require-dev": {
+        "gettext/gettext": "5.8.0",
+        "wp-cli/i18n-command": "3.1.1",
+        "wp-cli/wp-cli": "3.0.1"
+    }
+}

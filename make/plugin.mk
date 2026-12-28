@@ -91,12 +91,13 @@ analyse: env-check ## Run the phpstan analyser (inside wp-env)
 .PHONY: build\:i18n
 build\:i18n: env-check ## Build the language files: text-domain audit, then pot -> po -> mo (wp i18n)
 	@test -f '$(TOOLS)/wpcs/vendor/bin/phpcs' || composer --working-dir='$(TOOLS)/wpcs' update
+	@test -f '$(TOOLS)/wp-cli/vendor/bin/wp' || composer --working-dir='$(TOOLS)/wp-cli' update
 	XDEBUG_MODE=off '$(TOOLS)/wpcs/vendor/bin/phpcs' --standard=phpcs-i18n.xml
-	$(WPENV) wp --require='$(TOOLING)/i18n/schema.php' i18n make-pot . languages/$(I18N_DOMAIN).pot --slug=$(PLUGIN) --domain=$(I18N_DOMAIN) \
+	$(WPENV) '$(TOOLS)/wp-cli/vendor/bin/wp' --require='$(TOOLING)/i18n/schema.php' i18n make-pot . languages/$(I18N_DOMAIN).pot --slug=$(PLUGIN) --domain=$(I18N_DOMAIN) \
 		--exclude=$(I18N_EXCLUDE) --headers='$(I18N_HEADERS)'
 	@perl -i -ne 'print unless /^"POT-Creation-Date:/' languages/$(I18N_DOMAIN).pot
-	$(WPENV) wp i18n update-po languages/$(I18N_DOMAIN).pot
-	$(WPENV) wp i18n make-mo languages/
+	$(WPENV) '$(TOOLS)/wp-cli/vendor/bin/wp' i18n update-po languages/$(I18N_DOMAIN).pot
+	$(WPENV) '$(TOOLS)/wp-cli/vendor/bin/wp' i18n make-mo languages/
 	$(I18N_AFTER)
 
 .PHONY: bump
