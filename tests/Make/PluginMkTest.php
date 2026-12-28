@@ -73,3 +73,60 @@ test('check:all runs only the shared checks for a plugin that adds none', functi
     expect($recipes)->toContain("phpcs' --standard=phpcs.xml");
     expect($recipes)->not->toContain('echo lint ran');
 });
+
+/**
+ * Run `make test:builders` for a plugin with two builders, where only the zip of bricks exists.
+ * A stand-in npx prints its arguments.
+ *
+ * @return array{dir: string, output: string}
+ */
+function runBuilders(string $arguments = ''): array
+{
+    $dir = scratch('');
+    mkdir("{$dir}/bin");
+    mkdir("{$dir}/tests/builders", 0777, true);
+    mkdir("{$dir}/zips");
+    file_put_contents("{$dir}/bin/npx", "#!/bin/sh\necho \"npx \$*\"\n");
+    chmod("{$dir}/bin/npx", 0755);
+    $zip = new ZipArchive();
+    $zip->open("{$dir}/zips/bricks.zip", ZipArchive::CREATE);
+    $zip->addFromString('bricks/style.css', '/* Theme Name: Bricks */');
+    $zip->close();
+    $makefile = [
+        'PLUGIN := fixture-plugin',
+        'TOOLING := '.dirname(__DIR__, 2),
+        'BUILDERS := avada bricks',
+        'BUILDER_ZIPS_avada := avada fusion-builder',
+        'ZIPS := zips',
+        'ZIPS_INTO := unpacked',
+        '.PHONY: docker-check',
+        'docker-check:',
+        'include $(TOOLING)/make/plugin.mk',
+    ];
+    file_put_contents("{$dir}/Makefile", implode("\n", $makefile)."\n");
+    $command = sprintf('PATH=%s:"$PATH" make --no-print-directory -C %s test:builders %s 2>&1',
+        escapeshellarg("{$dir}/bin"),
+        escapeshellarg($dir),
+        $arguments
+    );
+    exec($command, $output, $code);
+    expect($code)->toBe(0);
+    return ['dir' => $dir, 'output' => implode("\n", $output)];
+}
+
+test('test:builders unpacks the zips and runs the suite of each builder that has its zips', function () {
+    $run = runBuilders();
+
+    expect(is_file("{$run['dir']}/unpacked/bricks/style.css"))->toBeTrue();
+    expect($run['output'])->toContain('skipped, missing: avada.zip fusion-builder.zip');
+    expect($run['output'])->toContain('env XDEBUG_MODE=off BUILDER=bricks php');
+    expect($run['output'])->toContain('-c tests/builders/phpunit.xml --colors=always --testsuite=bricks');
+    expect($run['output'])->not->toContain('BUILDER=avada');
+});
+
+test('test:builders runs one builder when it is named', function () {
+    $run = runBuilders('BUILDER=avada');
+
+    expect($run['output'])->toContain('─── avada ───');
+    expect($run['output'])->not->toContain('─── bricks ───');
+});

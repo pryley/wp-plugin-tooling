@@ -61,7 +61,13 @@ A plugin can set these variables before the include:
 | `MULTISITE_DIR` | `tests/multisite` | The folder that holds the multisite suite and its wp-env config. |
 | `MULTISITE_PORT` | `8889` | The port of the multisite wp-env instance. |
 | `MULTISITE_TITLE` | `$(PLUGIN) Network` | The title of the test network. |
-| `WPENV_CONFIGS` | `.wp-env.json` and the multisite config | The wp-env configs that `make env:update` pins to the latest WordPress. |
+| `BUILDERS` | Empty | The page builders that `make test:builders` runs, each a test suite of its name. |
+| `BUILDERS_DIR` | `tests/builders` | The folder that holds the builders suite and its wp-env config. |
+| `BUILDERS_PORT` | `8891` | The port of the builders wp-env instance. |
+| `ZIPS` | `tests/bin/zips` | The folders that hold the zips of real products. |
+| `ZIPS_EXTRA` | Empty | The zips to unpack besides the builders'. |
+| `ZIPS_INTO` | `tests/bin/plugins` | The folder the zips are unpacked into. |
+| `WPENV_CONFIGS` | `.wp-env.json`, the multisite config and the builders config | The wp-env configs that `make env:update` pins to the latest WordPress. |
 | `COVERAGE_CLOVERS` | `tests/coverage/clover.xml tests/coverage/multisite.xml` | The coverage files that `make coverage:merge` merges. |
 | `COVERAGE_SOURCE` | `plugin` | The folder whose changes make `make coverage:merge` warn that a coverage file is out of date. |
 | `I18N_DOMAIN` | `$(PLUGIN)` | The text domain. |
@@ -117,6 +123,13 @@ Some tests need the real plugin or theme and not a stub, and a paid product can'
     php vendor/pryley/wp-plugin-tooling/bin/unpack-zips tests/bin/plugins tests/bin/zips --only=bricks,divi
 
 The first folder is where the products are unpacked, and every folder after it holds zips. A zip is unpacked to a folder of its own name, so `bricks.zip` becomes `tests/bin/plugins/bricks`. Run it before the instance starts, for example from `MULTISITE_PREPARE`. It unpacks a zip again only when the zip has changed, and deletes a folder whose zip is gone or isn't named by `--only`, so the folder always holds what the zips say. Both folders belong in `.gitignore`. A name in `--only` that has no zip is reported and isn't an error, so the suite can skip that product's tests.
+
+`make test:builders` runs a suite against real page builders this way. The plugin lists them, and the zips of a builder that is more than the zip of its name:
+
+    BUILDERS := avada bricks
+    BUILDER_ZIPS_avada := avada fusion-builder fusion-core
+
+It unpacks the zips from the `ZIPS` folders into `ZIPS_INTO`, starts the wp-env instance in `BUILDERS_DIR` and runs Pest once per builder: the test suite of the builder's name in that folder's `phpunit.xml`, with the name in the `BUILDER` environment variable so the suite's bootstrap can load that builder for the run. A builder is skipped when one of its zips is missing, and `make test:builders BUILDER=bricks` runs one. `$(UNPACK_ZIPS)` is the unpack command, which also unpacks the zips named in `ZIPS_EXTRA`, for a hook such as `MULTISITE_PREPARE` when another instance maps a product from the same folder.
 
 ## phpstan
 

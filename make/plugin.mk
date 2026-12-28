@@ -28,7 +28,7 @@ WP_ENV_PORT ?= 8888
 WPENV_BIN ?= $(shell test -x node_modules/.bin/wp-env && printf 'node_modules/.bin/wp-env' || printf 'npx @wordpress/env')
 WPENV ?= $(WPENV_BIN) run cli --env-cwd=wp-content/plugins/$(PLUGIN)
 WPENV_START ?= WP_ENV_PORT=$(WP_ENV_PORT) $(WPENV_BIN) start
-WPENV_CONFIGS ?= .wp-env.json $(wildcard $(MULTISITE_DIR)/.wp-env.json)
+WPENV_CONFIGS ?= .wp-env.json $(wildcard $(MULTISITE_DIR)/.wp-env.json) $(wildcard $(BUILDERS_DIR)/.wp-env.json)
 
 TEST_DIR ?= tests
 PEST ?= vendor/bin/pest --test-directory=$(TEST_DIR) --colors=always
@@ -38,6 +38,25 @@ RANDOM_SUITES ?= $(SUITES)
 MULTISITE_DIR ?= tests/multisite
 MULTISITE_PORT ?= 8889
 MULTISITE_TITLE ?= $(PLUGIN) Network
+
+# The page builders `make test:builders` runs, each a test suite of its name in the phpunit.xml
+# of BUILDERS_DIR. A builder made of more than the zip of its name lists them:
+#     BUILDER_ZIPS_avada := avada fusion-builder fusion-core
+BUILDERS ?=
+BUILDERS_DIR ?= tests/builders
+BUILDERS_PORT ?= 8891
+builder-zips = $(or $(BUILDER_ZIPS_$(1)),$(1))
+
+# The zips of real products are unpacked from the ZIPS folders into ZIPS_INTO: the builders'
+# and the ones named in ZIPS_EXTRA. UNPACK_ZIPS is the command, for a hook such as MULTISITE_PREPARE.
+ZIPS ?= tests/bin/zips
+ZIPS_EXTRA ?=
+ZIPS_INTO ?= tests/bin/plugins
+comma := ,
+empty :=
+space := $(empty) $(empty)
+UNPACK_ONLY = $(sort $(ZIPS_EXTRA) $(foreach builder,$(BUILDERS),$(call builder-zips,$(builder))))
+UNPACK_ZIPS = php $(TOOLING)/bin/unpack-zips $(ZIPS_INTO) $(ZIPS) --only=$(subst $(space),$(comma),$(UNPACK_ONLY))
 
 COVERAGE_CLOVERS ?= tests/coverage/clover.xml tests/coverage/multisite.xml
 COVERAGE_SOURCE ?= plugin
@@ -185,6 +204,31 @@ test\:all: ## Run every suite: the main ones, the multisite suite and any the pl
 	@$(MAKE) --no-print-directory test:multisite
 	@$(foreach target,$(TEST_ALL_EXTRA),$(MAKE) --no-print-directory $(target) &&) true
 
+# One Pest run per builder, with the real product loaded for that run: the suite's bootstrap reads
+# the builder's name from the BUILDER environment variable. A builder is skipped when a zip it
+# needs is missing.
+#   make test:builders [BUILDER=bricks]
+define builder-run
+missing=''; \
+for zip in $(call builder-zips,$(1)); do \
+	found=''; \
+	for folder in $(ZIPS); do test -f "$$folder/$$zip.zip" && found=1; done; \
+	test -n "$$found" || missing="$$missing $$zip.zip"; \
+done; \
+printf '\n─── %s ───\n' '$(1)'; \
+if [ -n "$$missing" ]; then \
+	printf '\n  skipped, missing:%s\n' "$$missing"; \
+else \
+	(cd $(BUILDERS_DIR) && npx @wordpress/env run cli --env-cwd=wp-content/plugins/$(PLUGIN) \
+		env XDEBUG_MODE=off BUILDER=$(1) php -d memory_limit=-1 vendor/bin/pest \
+		--test-directory=$(BUILDERS_DIR) -c $(BUILDERS_DIR)/phpunit.xml --colors=always --testsuite=$(1)) || exit 1; \
+fi;
+endef
+
+.PHONY: test\:builders
+test\:builders: builders-env ## Run the builders suite on the real page builders in its own wp-env instance [BUILDER=bricks for one]
+	@$(foreach builder,$(or $(BUILDER),$(BUILDERS)),$(call builder-run,$(builder)))
+
 # Run `make test` as well before committing.
 #   make test:file FILE=tests/Integration/ExampleTest.php [NAME='part of the test name']
 .PHONY: test\:file
@@ -263,6 +307,16 @@ watch: ## Watch and rebuild the assets with Rollup
 # ─── Private targets ─────────────────────────────────────────────────────────
 # No help entry; used only as prerequisites by the recipes above. docker-check
 # is the plugin's.
+
+.PHONY: builders-env
+builders-env: docker-check
+	@test -n '$(BUILDERS)' || { printf '\nSet BUILDERS in the Makefile to the builders to test.\n\n'; exit 1; }
+	@printf 'Preparing the builders wp-env instance (port %s)…\n' '$(BUILDERS_PORT)'
+	@log=$$(mktemp); trap 'rm -f "$$log"' EXIT; \
+	quietly() { "$$@" >"$$log" 2>&1 || { cat "$$log"; exit 1; }; }; \
+	quietly $(UNPACK_ZIPS); \
+	cd $(BUILDERS_DIR); \
+	quietly env WP_ENV_PORT=$(BUILDERS_PORT) npx @wordpress/env start
 
 .PHONY: env-check
 env-check: docker-check

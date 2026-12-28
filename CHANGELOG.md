@@ -1,8 +1,9 @@
 # Changelog
 
-## 1.2.0 (2026-12-27)
+## 1.2.0 (2026-12-28)
 
 - Added `make check:all`, which runs the analyser, every suite, the compatibility checks and the targets a plugin adds with `CHECK_ALL_EXTRA`
+- Added `make test:builders`, which unpacks the zips of real page builders and runs a suite once per builder in its own wp-env instance
 
 ## 1.1.0 (2026-12-11)
 
