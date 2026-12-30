@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed `make compat` to give wp-since only the files a release holds, exported from the last commit with `git archive`
+
 ## 1.2.0 (2026-12-28)
 
 - Added `make check:all`, which runs the analyser, every suite, the compatibility checks and the targets a plugin adds with `CHECK_ALL_EXTRA`

@@ -130,3 +130,30 @@ test('test:builders runs one builder when it is named', function () {
     expect($run['output'])->toContain('─── avada ───');
     expect($run['output'])->not->toContain('─── bricks ───');
 });
+
+test('compat gives wp-since the committed files that ship', function () {
+    $dir = scratch('');
+    $files = [
+        '.gitattributes' => "/.* export-ignore\n",
+        '.scratch/local.php' => '<?php',
+        'Makefile' => "PLUGIN := fixture-plugin\nTOOLING := ".dirname(__DIR__, 2)."\ninclude \$(TOOLING)/make/plugin.mk\n",
+        'plugin.php' => '<?php',
+        'tools/phpcs/vendor/bin/phpcs' => "#!/bin/sh\n",
+        'tools/wp-since/vendor/bin/wp-since' => '<?php passthru("cd ".escapeshellarg($argv[2])." && find . -type f"); exit(3);',
+    ];
+    foreach ($files as $file => $contents) {
+        if (!is_dir(dirname("{$dir}/{$file}"))) {
+            mkdir(dirname("{$dir}/{$file}"), 0777, true);
+        }
+        file_put_contents("{$dir}/{$file}", $contents);
+    }
+    chmod("{$dir}/tools/phpcs/vendor/bin/phpcs", 0755);
+    $git = 'git -C '.escapeshellarg($dir);
+    exec("{$git} init -q && {$git} add .gitattributes .scratch plugin.php && {$git} -c user.name=t -c user.email=t@example.org -c commit.gpgsign=false commit -q -m t");
+    file_put_contents("{$dir}/uncommitted.php", '<?php');
+
+    exec(sprintf('make --no-print-directory -s -C %1$s compat TOOLS=%1$s/tools 2>/dev/null', escapeshellarg($dir)), $output, $code);
+
+    expect($output)->toBe(['./plugin.php'])
+        ->and($code)->not->toBe(0); // the exit code of wp-since
+});

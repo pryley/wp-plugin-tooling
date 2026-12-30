@@ -115,9 +115,11 @@ check\:all: ## Run every check: the analyser, every suite, the compatibility che
 compat: ## Check PHP compatibility (phpcs) and WordPress compatibility (the declared floor, wp-since)
 	@test -f '$(TOOLS)/phpcs/vendor/bin/phpcs' || composer --working-dir='$(TOOLS)/phpcs' update
 	@test -f '$(TOOLS)/wp-since/vendor/bin/wp-since' || composer --working-dir='$(TOOLS)/wp-since' update
-	@status=0; \
+	@dir=$$(mktemp -d); trap 'rm -rf "$$dir"' EXIT; \
+	git archive --output="$$dir/plugin.tar" HEAD && mkdir "$$dir/plugin" && tar -xf "$$dir/plugin.tar" -C "$$dir/plugin" || exit 1; \
+	status=0; \
 	XDEBUG_MODE=off '$(TOOLS)/phpcs/vendor/bin/phpcs' --standard=phpcs.xml || status=1; \
-	XDEBUG_MODE=off php -d memory_limit=2G '$(TOOLS)/wp-since/vendor/bin/wp-since' check || status=1; \
+	XDEBUG_MODE=off php -d memory_limit=2G '$(TOOLS)/wp-since/vendor/bin/wp-since' check "$$dir/plugin" || status=1; \
 	exit $$status
 
 .PHONY: coverage
