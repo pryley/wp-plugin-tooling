@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1 (2026-12-29)
 
 - Fixed `make compat` to give wp-since only the files a release holds, exported from the last commit with `git archive`
 
